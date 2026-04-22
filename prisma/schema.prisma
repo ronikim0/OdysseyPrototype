@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Application {
+  id            String       @id @default(cuid())
+  status        String       @default("draft")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  email         String?
+  passwordHash  String?
+  parent        Parent?
+  student       Student?
+  eligibility   Eligibility?
+  documents     Document[]
+  educationPlan String?
+  signature     String?
+  adminNotes    String?
+  reviewedAt    DateTime?
+}
+
+model Parent {
+  id            String      @id @default(cuid())
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id])
+  fullName      String
+  dob           String
+  email         String
+  phone         String
+  address       String
+  city          String
+  zip           String
+  relationship  String
+}
+
+model Student {
+  id            String      @id @default(cuid())
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id])
+  fullName      String
+  dob           String
+  grade         String
+  district      String
+  campus        String
+  studentId     String?
+  hasIEP        Boolean     @default(false)
+}
+
+model Eligibility {
+  id            String      @id @default(cuid())
+  applicationId String      @unique
+  application   Application @relation(fields: [applicationId], references: [id])
+  isResident    Boolean
+  gradeLevel    String
+  inPublicSchool Boolean
+  hasIEP        Boolean
+  isMedicaid    Boolean
+  result        String
+  reason        String?
+}
+
+model Document {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id])
+  type          String
+  filename      String
+  path          String
+  isMock        Boolean     @default(false)
+  status        String      @default("uploaded")
+  createdAt     DateTime    @default(now())
+}
