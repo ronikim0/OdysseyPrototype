@@ -5,9 +5,8 @@ import { useRouter } from 'next/navigation'
 import { StepShell } from '@/components/onboarding/StepShell'
 import { EligibilityResultCard } from '@/components/onboarding/EligibilityResult'
 import { Button } from '@/components/ui/button'
-import { type EligibilityFormData } from '@/lib/validations'
+import { type EligibilityFormData, type SpecialEdStatus } from '@/lib/validations'
 import { useOnboardingStore, type EligibilityResult } from '@/lib/store'
-import { ChevronRight } from 'lucide-react'
 
 const GRADE_OPTIONS = [
   { value: 'Pre-K', emoji: '🧒' },
@@ -26,17 +25,45 @@ const GRADE_OPTIONS = [
   { value: '12th Grade', emoji: '🎓' },
 ]
 
-function determineResult(data: EligibilityFormData): { result: EligibilityResult; reason?: string } {
+const SPECIAL_ED_OPTIONS: { value: SpecialEdStatus; label: string; emoji: string; sub: string }[] = [
+  {
+    value: 'iep',
+    label: 'Yes — my child has an active IEP',
+    emoji: '📋',
+    sub: 'Individualized Education Program through the school district',
+  },
+  {
+    value: '504',
+    label: 'My child has a 504 plan',
+    emoji: '📄',
+    sub: 'A 504 accommodation plan for a documented disability',
+  },
+  {
+    value: 'disability_no_plan',
+    label: 'My child has a disability but no formal plan yet',
+    emoji: '💙',
+    sub: 'Diagnosed or suspected — evaluation in progress or not yet started',
+  },
+  {
+    value: 'none',
+    label: 'No — none of the above',
+    emoji: '➖',
+    sub: 'No IEP, 504 plan, or disability documentation',
+  },
+]
+
+function determineResult(data: EligibilityFormData): { result: EligibilityResult; reason?: string; ineligibleType?: 'not_resident' | 'not_public' } {
   if (!data.isResident) {
-    return { result: 'ineligible', reason: 'Your child needs to live in Texas to apply.' }
+    return { result: 'ineligible', reason: 'Your child needs to live in Texas to apply.', ineligibleType: 'not_resident' }
   }
   if (!data.inPublicSchool && data.gradeLevel !== 'Kindergarten' && data.gradeLevel !== 'Pre-K') {
     return {
       result: 'ineligible',
-      reason: 'Right now, your child needs to be enrolled in a Texas public school (or starting kindergarten) to qualify.',
+      reason: 'Your child needs to be enrolled in a Texas public school (or entering kindergarten for the first time) to qualify.',
+      ineligibleType: 'not_public',
     }
   }
-  if (data.hasIEP || data.isMedicaid) {
+  if (data.specialEdStatus === 'iep') {
     return { result: 'priority' }
   }
   return { result: 'qualifies' }
@@ -48,7 +75,7 @@ interface Question {
   emoji: string
   hint?: string
   hintExpanded?: string
-  type: 'yesno' | 'grade'
+  type: 'yesno' | 'grade' | 'specialed'
 }
 
 const QUESTIONS: Question[] = [
@@ -62,41 +89,39 @@ const QUESTIONS: Question[] = [
   },
   {
     id: 'gradeLevel',
-    question: 'What grade is your child entering next year?',
+    question: 'What grade is your child entering next school year?',
     emoji: '🎒',
     type: 'grade',
   },
   {
     id: 'inPublicSchool',
-    question: 'Is your child currently at a Texas public school?',
+    question: 'Is your child currently enrolled in a Texas public school?',
     emoji: '🏫',
     hint: 'What counts?',
-    hintExpanded: 'Public schools include regular district schools and public charter schools. If your child is starting kindergarten for the first time, answer Yes.',
+    hintExpanded: 'Public schools include district schools, public charter schools, and online public schools (like TVSN). If your child is starting kindergarten for the first time, answer Yes.',
     type: 'yesno',
   },
   {
-    id: 'hasIEP',
-    question: 'Does your child have an IEP or a qualifying disability?',
+    id: 'specialEdStatus',
+    question: 'Does your child receive any special education services?',
     emoji: '💙',
-    hint: 'What is an IEP?',
-    hintExpanded: 'An IEP (Individualized Education Program) is a plan from your school that outlines special support for your child. If your child has one, they qualify for a higher benefit amount — up to $11,500 per year.',
-    type: 'yesno',
+    hint: 'Why does this matter?',
+    hintExpanded: 'Children with an IEP qualify for a higher benefit amount — up to $11,500 per year — and receive priority placement. Other situations still qualify for the standard benefit.',
+    type: 'specialed',
   },
   {
     id: 'isMedicaid',
-    question: 'Does your family use Medicaid or qualify as low-income?',
+    question: 'Does your family currently use Medicaid or qualify as low-income?',
     emoji: '💚',
     hint: 'Why does this matter?',
-    hintExpanded: 'Families who qualify for Medicaid or have lower incomes receive priority placement — meaning a better chance of being selected if there are more applicants than spots.',
+    hintExpanded: 'Families who qualify for Medicaid or have lower incomes receive priority placement — meaning a better chance of selection if there are more applicants than spots. If you\'re not sure, answer No — you can still qualify.',
     type: 'yesno',
   },
 ]
 
 function YesNoCard({ onAnswer, disabled, questionText }: { onAnswer: (v: boolean) => void; disabled: boolean; questionText: string }) {
   const yesRef = useRef<HTMLButtonElement>(null)
-
   useEffect(() => {
-    // Focus the Yes button when a new question appears so keyboard users can navigate immediately
     const t = setTimeout(() => yesRef.current?.focus(), 250)
     return () => clearTimeout(t)
   }, [questionText])
@@ -104,8 +129,8 @@ function YesNoCard({ onAnswer, disabled, questionText }: { onAnswer: (v: boolean
   return (
     <div className="grid grid-cols-2 gap-3 mt-2" role="group" aria-label={`Answer: ${questionText}`}>
       {[
-        { label: 'Yes', value: true, emoji: '👍', color: 'hover:border-green-400 hover:bg-green-50 active:bg-green-100 focus:ring-2 focus:ring-green-400 focus:outline-none', ref: yesRef },
-        { label: 'No', value: false, emoji: '👎', color: 'hover:border-red-300 hover:bg-red-50 active:bg-red-100 focus:ring-2 focus:ring-red-300 focus:outline-none', ref: undefined },
+        { label: 'Yes', value: true, emoji: '👍', color: 'hover:border-green-400 hover:bg-green-50 focus:ring-2 focus:ring-green-400 focus:outline-none', ref: yesRef },
+        { label: 'No', value: false, emoji: '👎', color: 'hover:border-red-300 hover:bg-red-50 focus:ring-2 focus:ring-red-300 focus:outline-none', ref: undefined },
       ].map(({ label, value, emoji, color, ref }) => (
         <button
           key={label}
@@ -142,6 +167,28 @@ function GradeGrid({ onSelect }: { onSelect: (v: string) => void }) {
   )
 }
 
+function SpecialEdGrid({ onSelect, disabled }: { onSelect: (v: SpecialEdStatus) => void; disabled: boolean }) {
+  return (
+    <div className="space-y-2 mt-2">
+      {SPECIAL_ED_OPTIONS.map(({ value, label, emoji, sub }) => (
+        <button
+          key={value}
+          type="button"
+          disabled={disabled}
+          onClick={() => onSelect(value)}
+          className="w-full flex items-center gap-3 text-left px-4 py-3.5 rounded-2xl border-2 border-gray-200 bg-white hover:border-blue-400 hover:bg-blue-50 active:scale-[0.99] transition-all duration-150 shadow-sm"
+        >
+          <span className="text-2xl flex-shrink-0">{emoji}</span>
+          <div className="min-w-0">
+            <p className="font-semibold text-gray-900 text-sm leading-snug">{label}</p>
+            <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{sub}</p>
+          </div>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export default function EligibilityPage() {
   const router = useRouter()
   const { setEligibility, setApplicationId } = useOnboardingStore()
@@ -151,7 +198,7 @@ export default function EligibilityPage() {
   const [hintOpen, setHintOpen] = useState(false)
   const [animating, setAnimating] = useState(false)
   const [visible, setVisible] = useState(true)
-  const [result, setResult] = useState<{ result: EligibilityResult; reason?: string } | null>(null)
+  const [result, setResult] = useState<{ result: EligibilityResult; reason?: string; ineligibleType?: 'not_resident' | 'not_public' } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -167,7 +214,6 @@ export default function EligibilityPage() {
         setVisible(true)
         setAnimating(false)
       } else {
-        // All questions answered — compute result
         const formData = newAnswers as EligibilityFormData
         const determined = determineResult(formData)
         setResult(determined)
@@ -228,16 +274,21 @@ export default function EligibilityPage() {
     return (
       <StepShell
         currentStep={1}
-        title={result.result !== 'ineligible' ? "Great news! 🎉" : "Let's look at other options"}
+        title={result.result !== 'ineligible' ? 'Great news! 🎉' : "Let's look at other options"}
         subtitle={
           result.result !== 'ineligible'
-            ? 'Based on your answers, your child appears to qualify. Let\'s get your application started!'
-            : 'Your child may not qualify right now, but there are other options available.'
+            ? "Based on your answers, your child appears to qualify. Let's get your application started!"
+            : undefined
         }
         showBack={false}
       >
         <div className="space-y-5">
-          <EligibilityResultCard result={result.result} reason={result.reason} />
+          <EligibilityResultCard
+            result={result.result}
+            reason={result.reason}
+            ineligibleType={result.ineligibleType}
+            specialEdStatus={answers.specialEdStatus}
+          />
 
           {result.result !== 'ineligible' && (
             <Button
@@ -272,7 +323,7 @@ export default function EligibilityPage() {
       showBack={currentQ > 0}
       onBack={handleBack}
     >
-      {/* Mini progress dots for sub-questions */}
+      {/* Mini progress dots */}
       <div className="flex gap-1.5 mb-6">
         {QUESTIONS.map((_, i) => (
           <div
@@ -284,11 +335,7 @@ export default function EligibilityPage() {
         ))}
       </div>
 
-      <div
-        className={`transition-all duration-200 ${
-          visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-        }`}
-      >
+      <div className={`transition-all duration-200 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
         {/* Question card */}
         <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 mb-4">
           <div className="text-4xl mb-3">{question.emoji}</div>
@@ -312,7 +359,6 @@ export default function EligibilityPage() {
           )}
         </div>
 
-        {/* Answer controls */}
         {question.type === 'yesno' && (
           <YesNoCard
             onAnswer={(v) => handleAnswer(question.id as keyof EligibilityFormData, v)}
@@ -324,11 +370,16 @@ export default function EligibilityPage() {
         {question.type === 'grade' && (
           <GradeGrid onSelect={(v) => handleAnswer('gradeLevel', v)} />
         )}
+
+        {question.type === 'specialed' && (
+          <SpecialEdGrid
+            onSelect={(v) => handleAnswer('specialEdStatus', v)}
+            disabled={animating}
+          />
+        )}
       </div>
 
-      {error && (
-        <p className="text-sm text-red-500 mt-4 text-center">{error}</p>
-      )}
+      {error && <p className="text-sm text-red-500 mt-4 text-center">{error}</p>}
 
       <p className="text-xs text-gray-400 text-center mt-6">
         Question {currentQ + 1} of {QUESTIONS.length}

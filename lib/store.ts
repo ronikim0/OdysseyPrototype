@@ -38,6 +38,7 @@ interface OnboardingState {
   removeDocument: (id: string) => void
   setEducationPlan: (data: EducationPlanFormData) => void
   reset: () => void
+  resetForSibling: () => void
 }
 
 const initialState = {
@@ -65,6 +66,13 @@ export const useOnboardingStore = create<OnboardingState>()(
         set((state) => ({ documents: state.documents.filter((d) => d.id !== id) })),
       setEducationPlan: (data) => set({ educationPlan: data }),
       reset: () => set(initialState),
+      resetForSibling: () =>
+        set((state) => ({
+          student: null,
+          documents: [],
+          educationPlan: null,
+          // preserve applicationId, accountEmail, eligibility, parent
+        })),
     }),
     {
       name: 'odyssey-onboarding',

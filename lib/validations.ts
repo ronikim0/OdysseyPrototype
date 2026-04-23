@@ -1,10 +1,13 @@
 import { z } from 'zod'
 
+export const SPECIAL_ED_STATUSES = ['iep', '504', 'disability_no_plan', 'none'] as const
+export type SpecialEdStatus = typeof SPECIAL_ED_STATUSES[number]
+
 export const eligibilitySchema = z.object({
   isResident: z.boolean(),
   gradeLevel: z.string().min(1, 'Please select a grade level'),
   inPublicSchool: z.boolean(),
-  hasIEP: z.boolean(),
+  specialEdStatus: z.enum(SPECIAL_ED_STATUSES),
   isMedicaid: z.boolean(),
 })
 
@@ -22,6 +25,7 @@ export const parentSchema = z.object({
   city: z.string().min(2, 'Please enter your city'),
   zip: z.string().regex(/^\d{5}$/, 'Please enter a valid 5-digit ZIP code'),
   relationship: z.string().min(1, 'Please select your relationship to the child'),
+  noFixedAddress: z.boolean().optional(),
 })
 
 export const studentSchema = z.object({
@@ -32,6 +36,7 @@ export const studentSchema = z.object({
   campus: z.string().min(2, 'Please enter the campus/school name'),
   studentId: z.string().optional(),
   hasIEP: z.boolean(),
+  firstTimeEnrollment: z.boolean().optional(),
 })
 
 export const educationPlanSchema = z.object({

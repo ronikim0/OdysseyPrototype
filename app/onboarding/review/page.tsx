@@ -87,17 +87,23 @@ export default function ReviewPage() {
       <div className="space-y-4">
         {mockDocCount > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-            <p className="text-sm text-amber-800 font-medium">⚠️ {mockDocCount} placeholder document{mockDocCount > 1 ? 's' : ''}</p>
-            <p className="text-xs text-amber-700 mt-0.5">
-              You used placeholder(s) for some documents. You can submit now, but you'll need to replace them with real files before your application is finalized.
+            <p className="text-sm text-amber-800 font-medium">⚠️ {mockDocCount} placeholder document{mockDocCount > 1 ? 's' : ''} — action needed</p>
+            <p className="text-xs text-amber-700 mt-1 leading-relaxed">
+              You used placeholders for some documents. You can submit now, but these <strong>must be replaced with real files</strong> before your application can be finalized by TEA.
             </p>
+            <a
+              href="/onboarding/documents"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 underline underline-offset-2 mt-2"
+            >
+              Replace placeholders now →
+            </a>
           </div>
         )}
 
         <Section title="Eligibility" emoji="✅" editPath="/onboarding/eligibility">
           <Row label="Status" value={eligibilityResult === 'priority' ? '⭐ Priority Applicant' : 'Standard Applicant'} />
           <Row label="Grade" value={eligibility?.gradeLevel} />
-          <Row label="Has IEP" value={eligibility?.hasIEP ? 'Yes' : 'No'} />
+          <Row label="Special Ed Status" value={eligibility?.specialEdStatus === 'iep' ? 'IEP' : eligibility?.specialEdStatus === '504' ? '504 Plan' : eligibility?.specialEdStatus === 'disability_no_plan' ? 'Disability (no plan)' : 'None'} />
           <Row label="Medicaid eligible" value={eligibility?.isMedicaid ? 'Yes' : 'No'} />
         </Section>
 

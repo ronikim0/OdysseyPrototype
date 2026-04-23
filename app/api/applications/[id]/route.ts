@@ -40,10 +40,13 @@ export async function PATCH(
 
     if (action === 'save-eligibility') {
       const { eligibility, result, reason } = data
+      // Map specialEdStatus enum to hasIEP boolean for Prisma schema compatibility
+      const { specialEdStatus, ...eligibilityRest } = eligibility
+      const hasIEP = specialEdStatus === 'iep'
       await prisma.eligibility.upsert({
         where: { applicationId: id },
-        create: { applicationId: id, ...eligibility, result, reason },
-        update: { ...eligibility, result, reason },
+        create: { applicationId: id, ...eligibilityRest, hasIEP, result, reason },
+        update: { ...eligibilityRest, hasIEP, result, reason },
       })
       return NextResponse.json({ success: true })
     }

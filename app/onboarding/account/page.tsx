@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator'
 import { Input } from '@/components/ui/input'
 import { accountSchema, type AccountFormData } from '@/lib/validations'
 import { useOnboardingStore } from '@/lib/store'
-import { Lock } from 'lucide-react'
+import { Lock, Eye, EyeOff } from 'lucide-react'
 
 export default function AccountPage() {
   const router = useRouter()
@@ -20,12 +20,12 @@ export default function AccountPage() {
   const [resumeError, setResumeError] = useState<string | null>(null)
   const [resumeLoading, setResumeLoading] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting, touchedFields, dirtyFields },
-    getValues,
+    formState: { errors, isSubmitting, touchedFields },
   } = useForm<AccountFormData>({
     resolver: zodResolver(accountSchema),
     mode: 'onBlur',
@@ -68,9 +68,6 @@ export default function AccountPage() {
     }
   }
 
-  const emailVal = getValues('email')
-  const passwordVal = getValues('password')
-
   return (
     <StepShell
       currentStep={2}
@@ -96,17 +93,28 @@ export default function AccountPage() {
           {...register('email')}
         />
 
-        <FormField
-          id="password"
-          label="Create a password"
-          hint="At least 8 characters — use something you'll remember"
-          type="password"
-          placeholder="••••••••"
-          autoComplete="new-password"
-          error={errors.password?.message}
-          isValid={!errors.password && touchedFields.password}
-          {...register('password')}
-        />
+        {/* Password with show/hide toggle */}
+        <div className="space-y-1.5">
+          <FormField
+            id="password"
+            label="Create a password"
+            hint="At least 8 characters — use something you'll remember"
+            type={showPassword ? 'text' : 'password'}
+            placeholder="••••••••"
+            autoComplete="new-password"
+            error={errors.password?.message}
+            isValid={!errors.password && touchedFields.password}
+            {...register('password')}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {showPassword ? 'Hide password' : 'Show password'}
+          </button>
+        </div>
 
         {submitError && (
           <p className="text-sm text-red-500 text-center">{submitError}</p>

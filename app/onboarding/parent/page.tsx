@@ -7,6 +7,7 @@ import { StepShell } from '@/components/onboarding/StepShell'
 import { FormField } from '@/components/onboarding/FormField'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { parentSchema, type ParentFormData } from '@/lib/validations'
 import { useOnboardingStore } from '@/lib/store'
@@ -26,6 +27,7 @@ export default function ParentPage() {
   const { applicationId, accountEmail, parent, setParent } = useOnboardingStore()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [phoneDisplay, setPhoneDisplay] = useState(parent?.phone || '')
+  const [noFixedAddress, setNoFixedAddress] = useState(parent?.noFixedAddress || false)
 
   const { register, handleSubmit, setValue, control, formState: { errors, isSubmitting, touchedFields } } = useForm<ParentFormData>({
     resolver: zodResolver(parentSchema),
@@ -129,27 +131,80 @@ export default function ParentPage() {
           {...register('address')}
         />
 
-        <div className="grid grid-cols-2 gap-3">
-          <FormField
-            id="city"
-            label="City"
-            placeholder="Austin"
-            autoComplete="address-level2"
-            error={errors.city?.message}
-            isValid={!errors.city && touchedFields.city}
-            {...register('city')}
-          />
-          <FormField
-            id="zip"
-            label="ZIP code"
-            placeholder="78701"
-            autoComplete="postal-code"
-            inputMode="numeric"
-            maxLength={5}
-            error={errors.zip?.message}
-            isValid={!errors.zip && touchedFields.zip}
-            {...register('zip')}
-          />
+        <div className="grid grid-cols-5 gap-3">
+          <div className="col-span-2">
+            <FormField
+              id="city"
+              label="City"
+              placeholder="Austin"
+              autoComplete="address-level2"
+              error={errors.city?.message}
+              isValid={!errors.city && touchedFields.city}
+              {...register('city')}
+            />
+          </div>
+          {/* State — read-only, always Texas */}
+          <div className="col-span-2 space-y-1.5">
+            <Label className="text-sm font-semibold text-gray-700">State</Label>
+            <div className="h-12 rounded-xl border-2 border-gray-100 bg-gray-50 px-4 flex items-center text-base text-gray-500 font-medium select-none">
+              Texas (TX)
+            </div>
+          </div>
+          <div className="col-span-1">
+            <FormField
+              id="zip"
+              label="ZIP"
+              placeholder="78701"
+              autoComplete="postal-code"
+              inputMode="numeric"
+              maxLength={5}
+              error={errors.zip?.message}
+              isValid={!errors.zip && touchedFields.zip}
+              {...register('zip')}
+            />
+          </div>
+        </div>
+
+        {/* No fixed address option */}
+        <div>
+          <div
+            className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+              noFixedAddress ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50'
+            }`}
+            onClick={() => {
+              const next = !noFixedAddress
+              setNoFixedAddress(next)
+              setValue('noFixedAddress', next)
+            }}
+          >
+            <Checkbox
+              id="noFixedAddress"
+              checked={noFixedAddress}
+              onCheckedChange={(v) => {
+                setNoFixedAddress(!!v)
+                setValue('noFixedAddress', !!v)
+              }}
+              className="mt-0.5"
+            />
+            <div>
+              <Label htmlFor="noFixedAddress" className="cursor-pointer text-sm font-medium text-gray-700">
+                I don't have a standard mailing address
+              </Label>
+              <p className="text-xs text-gray-500 mt-0.5">Experiencing homelessness or temporary housing? We still want to help.</p>
+            </div>
+          </div>
+          {noFixedAddress && (
+            <div className="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5 text-xs text-amber-800 leading-relaxed">
+              <p className="font-semibold">✅ You can still apply.</p>
+              <p>Enter your best contact address above — a shelter, relative's address, or case manager's address works. On the documents step, you'll see alternative residency options, including:</p>
+              <ul className="list-disc list-inside space-y-0.5 mt-1 text-amber-700">
+                <li>McKinney-Vento homeless identification letter from your school</li>
+                <li>Letter from a shelter or transitional housing program</li>
+                <li>Notarized statement from a host family</li>
+                <li>Military housing or base verification letter</li>
+              </ul>
+            </div>
+          )}
         </div>
 
         {/* Relationship select */}

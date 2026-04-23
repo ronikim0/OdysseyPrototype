@@ -1,24 +1,29 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { StepShell } from '@/components/onboarding/StepShell'
 import { StatusTimeline } from '@/components/onboarding/StatusTimeline'
-import { Separator } from '@/components/ui/separator'
 import { useOnboardingStore } from '@/lib/store'
-import { Copy, Mail } from 'lucide-react'
+import { Copy, Mail, Printer, ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export default function ConfirmationPage() {
-  const { applicationId, eligibilityResult } = useOnboardingStore()
+  const router = useRouter()
+  const { applicationId, eligibilityResult, resetForSibling } = useOnboardingStore()
   const [copied, setCopied] = useState(false)
 
   const isPriority = eligibilityResult === 'priority'
 
+  // Friendly short reference (first 12 chars formatted as XXXX-XXXX-XXXX)
+  const shortId = applicationId
+    ? applicationId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 12).match(/.{1,4}/g)?.join('-').toUpperCase()
+    : null
+
   useEffect(() => {
-    // Trigger confetti celebration
     const launchConfetti = async () => {
       const confetti = (await import('canvas-confetti')).default
       const colors = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981']
-
       confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 }, colors })
       setTimeout(() => {
         confetti({ particleCount: 40, spread: 100, origin: { y: 0.5, x: 0.1 }, colors })
@@ -36,6 +41,11 @@ export default function ConfirmationPage() {
     }
   }
 
+  const handleApplyForSibling = () => {
+    resetForSibling()
+    router.push('/onboarding/student')
+  }
+
   return (
     <StepShell
       currentStep={8}
@@ -43,7 +53,7 @@ export default function ConfirmationPage() {
       subtitle="Your Texas ESA application is on its way to the Texas Education Agency. That's a big deal!"
       showBack={false}
     >
-      <div className="space-y-5">
+      <div className="space-y-5" id="print-section">
         {/* Big celebration card */}
         <div className="bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-200 rounded-3xl p-5">
           <div className="text-center mb-4">
@@ -63,11 +73,12 @@ export default function ConfirmationPage() {
 
           {/* Application ID */}
           <div className="bg-white rounded-xl border border-green-200 p-3">
-            <p className="text-xs text-gray-500 mb-1 text-center">Save your application number</p>
-            <div className="flex items-center justify-between gap-2">
-              <code className="font-mono text-xs font-bold text-gray-800 break-all flex-1">
-                {applicationId || '…'}
-              </code>
+            <p className="text-xs text-gray-500 mb-1 text-center">Your application number</p>
+            {shortId && (
+              <p className="text-center font-mono font-bold text-gray-900 text-lg tracking-wider mb-1">{shortId}</p>
+            )}
+            <div className="flex items-center justify-between gap-2 bg-gray-50 rounded-lg px-2 py-1.5">
+              <code className="font-mono text-[10px] text-gray-500 break-all flex-1">{applicationId || '…'}</code>
               <button
                 onClick={copyId}
                 className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium flex-shrink-0"
@@ -111,6 +122,28 @@ export default function ConfirmationPage() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Action buttons */}
+        <div className="space-y-3 pt-1">
+          {/* Apply for another child */}
+          <Button
+            variant="outline"
+            onClick={handleApplyForSibling}
+            className="w-full h-12 rounded-2xl text-sm font-medium border-2 flex items-center justify-center gap-2"
+          >
+            <ChevronRight className="w-4 h-4" />
+            Apply for another child
+          </Button>
+
+          {/* Print / save */}
+          <button
+            onClick={() => window.print()}
+            className="w-full flex items-center justify-center gap-2 text-sm text-gray-400 hover:text-gray-600 py-2 transition-colors"
+          >
+            <Printer className="w-4 h-4" />
+            Print or save this page
+          </button>
         </div>
 
         <p className="text-xs text-gray-400 text-center pb-4">
